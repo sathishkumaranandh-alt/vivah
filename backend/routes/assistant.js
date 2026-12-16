@@ -1,11 +1,11 @@
 // routes/assistant.js — mounted at /assistant
 //   GET  /assistant/prefs            my AI-chat + voice-intro preferences
 //   PUT  /assistant/prefs            change them (user controls everything)
-//   POST /assistant/chat             AI matchmaker chat (real Claude, uses the SAME search rules as /profile/search)
+//   POST /assistant/chat             AI matchmaker chat (Claude or any free OpenAI-compatible model; uses the SAME search rules as /profile/search)
 //   GET  /assistant/voice/:userId    voice intro of a member — only if their privacy setting allows this viewer
 //   PUT  /assistant/voice            save my voice intro (file is uploaded by the browser to the avatars bucket)
 //   DELETE /assistant/voice          remove my voice intro
-// Env needed for the chat:  ANTHROPIC_API_KEY   (optional: AI_CHAT_MODEL, AI_CHAT_DAILY_LIMIT, AI_CHAT_DISABLED=true)
+// Env for the chat: ANTHROPIC_API_KEY  OR  AI_PROVIDER + AI_API_KEY + AI_CHAT_MODEL   (optional: AI_CHAT_DAILY_LIMIT, AI_CHAT_DISABLED=true)
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
@@ -15,6 +15,23 @@ import { MATCH_STATUSES } from '../utils/privacy.js';
 dotenv.config();
 const router = express.Router();
 const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
+
+// ---- AI provider config (Claude by default; any OpenAI-compatible provider works, e.g. Groq / Gemini free tiers) ----
+//   Claude : ANTHROPIC_API_KEY
+//   Free   : AI_PROVIDER=groq|gemini|openrouter  + AI_API_KEY  + AI_CHAT_MODEL   (or AI_BASE_URL for any other OpenAI-compatible service)
+const PRESETS = {
+  groq: 'https://api.groq.com/openai/v1',
+  gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  openrouter: 'https://openrouter.ai/api/v1',
+};
+function aiConfig() {
+  if (process.env.AI_CHAT_DISABLED === 'true') return null;
+  const provider = String(process.env.AI_PROVIDER || '').toLowerCase();
+  const base = process.env.AI_BASE_URL || PRESETS[provider];
+  if (base && process.env.AI_API_KEY) return { kind: 'openai', key: process.env.AI_API_KEY, base: base.replace(/\/$/, ''), model: process.env.AI_CHAT_MODEL || '' };
+  if (process.env.ANTHROPIC_API_KEY) return { kind: 'anthropic', key: process.env.ANTHROPIC_API_KEY, model: process.env.AI_CHAT_MODEL || 'claude-haiku-5-5' };
+  return null;
+}
 
 const AI_LANGS = ['auto', 'ta', 'en', 'tanglish'];
 const VOICE_PRIVACY = ['everyone', 'matches', 'off'];
@@ -37,7 +54,7 @@ router.get('/prefs', requireAuth, async (req, res) => {
     const p = await getPrefs(req.userId);
     res.json({
       prefs: { ai_chat_enabled: !!p.ai_chat_enabled, ai_use_profile: !!p.ai_use_profile, ai_lang: p.ai_lang, voice_privacy: p.voice_privacy, has_voice: !!p.voice_intro_url, voice_url: p.voice_intro_url, voice_seconds: p.voice_seconds },
-      ai_available: !!process.env.ANTHROPIC_API_KEY && process.env.AI_CHAT_DISABLED !== 'true',
+      ai_available: !!aiConfig(),
     });
   } catch (e) { console.error('prefs get:', e.message); res.status(500).json({ error: 'Could not load preferences' }); }
 });
@@ -169,7 +186,9 @@ ${who}`;
 
 router.post('/chat', requireAuth, async (req, res) => {
   try {
-    if (process.env.AI_CHAT_DISABLED === 'true' || !process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'ai_unavailable' });
+    const cfg = aiConfig();
+    if (!cfg) return res.status(503).json({ error: 'ai_unavailable' });
+    if (cfg.kind === 'openai' && !cfg.model) return res.status(503).json({ error: 'ai_unavailable', reason: 'Set AI_CHAT_MODEL on the server' });
     let prefs = { ...DEFAULT_PREFS };
     try { prefs = await getPrefs(req.userId); } catch (e) { console.error('ai chat prefs (run user_prefs.sql?):', e.message); }
     if (!prefs.ai_chat_enabled) return res.status(403).json({ error: 'ai_off' });
@@ -191,43 +210,71 @@ router.post('/chat', requireAuth, async (req, res) => {
     try { siteName = clean(req.body?.site_name || siteName, 40) || siteName; } catch {}
 
     const system = systemPrompt(prefs, me, siteName);
-    const model = process.env.AI_CHAT_MODEL || 'claude-haiku-5-5';
     const authHeader = req.headers.authorization || '';
-    let convo = msgs.map((m) => ({ role: m.role, content: m.content }));
     let profiles = [];
     let reply = '';
+    const upstreamFail = async (r) => {
+      const raw = (await r.text()).slice(0, 400);
+      console.error('AI chat upstream', r.status, raw);
+      let msg = '';
+      try { const j = JSON.parse(raw); msg = j?.error?.message || j?.[0]?.error?.message || ''; } catch { /* ignore */ }
+      return res.status(502).json({ error: 'ai_failed', reason: `AI ${r.status}${msg ? ': ' + String(msg).slice(0, 120) : ''}` });
+    };
+    const runTool = async (name, input) => {
+      if (name !== 'search_profiles') return { error: 'unknown_tool' };
+      try { const p = await runSearch(authHeader, req.headers.cookie, input || {}, me?.gender); if (p.results) profiles = p.results; return p; }
+      catch (e) { console.error('ai search:', e.message); return { error: 'search_failed' }; }
+    };
 
-    for (let step = 0; step < 4; step++) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: 700, system, tools: TOOLS, messages: convo }),
-      });
-      if (!r.ok) {
-        const raw = (await r.text()).slice(0, 400);
-        console.error('AI chat upstream', r.status, raw);
-        let msg = '';
-        try { msg = JSON.parse(raw)?.error?.message || ''; } catch { /* ignore */ }
-        return res.status(502).json({ error: 'ai_failed', reason: `Anthropic ${r.status}${msg ? ': ' + String(msg).slice(0, 120) : ''}` });
-      }
-      const out = await r.json();
-      const blocks = Array.isArray(out.content) ? out.content : [];
-      if (out.stop_reason === 'tool_use') {
-        convo.push({ role: 'assistant', content: blocks });
-        const results = [];
-        for (const b of blocks.filter((x) => x.type === 'tool_use')) {
-          let payload = { error: 'unknown_tool' };
-          if (b.name === 'search_profiles') {
-            try { payload = await runSearch(authHeader, req.headers.cookie, b.input || {}, me?.gender); if (payload.results) profiles = payload.results; }
-            catch (e) { console.error('ai search:', e.message); payload = { error: 'search_failed' }; }
+    if (cfg.kind === 'anthropic') {
+      let convo = msgs.map((m) => ({ role: m.role, content: m.content }));
+      for (let step = 0; step < 4; step++) {
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01' },
+          body: JSON.stringify({ model: cfg.model, max_tokens: 700, system, tools: TOOLS, messages: convo }),
+        });
+        if (!r.ok) return await upstreamFail(r);
+        const out = await r.json();
+        const blocks = Array.isArray(out.content) ? out.content : [];
+        if (out.stop_reason === 'tool_use') {
+          convo.push({ role: 'assistant', content: blocks });
+          const results = [];
+          for (const b of blocks.filter((x) => x.type === 'tool_use')) {
+            results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(await runTool(b.name, b.input)) });
           }
-          results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(payload) });
+          convo.push({ role: 'user', content: results });
+          continue;
         }
-        convo.push({ role: 'user', content: results });
-        continue;
+        reply = blocks.filter((x) => x.type === 'text').map((x) => x.text).join('\n').trim();
+        break;
       }
-      reply = blocks.filter((x) => x.type === 'text').map((x) => x.text).join('\n').trim();
-      break;
+    } else {
+      // OpenAI-compatible (Groq, Gemini, OpenRouter, ...)
+      const oaTools = TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+      let convo = [{ role: 'system', content: system }, ...msgs.map((m) => ({ role: m.role, content: m.content }))];
+      for (let step = 0; step < 4; step++) {
+        const r = await fetch(`${cfg.base}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${cfg.key}` },
+          body: JSON.stringify({ model: cfg.model, max_tokens: 700, messages: convo, tools: oaTools }),
+        });
+        if (!r.ok) return await upstreamFail(r);
+        const out = await r.json();
+        const msg = out?.choices?.[0]?.message || {};
+        const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+        if (calls.length > 0) {
+          convo.push({ role: 'assistant', content: msg.content || null, tool_calls: calls });
+          for (const c of calls) {
+            let input = {};
+            try { input = JSON.parse(c.function?.arguments || '{}'); } catch { /* ignore */ }
+            convo.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(await runTool(c.function?.name, input)) });
+          }
+          continue;
+        }
+        reply = String(msg.content || '').trim();
+        break;
+      }
     }
     if (!reply) reply = 'Sorry, I could not finish that. Please try again.';
     res.json({ reply, profiles });
@@ -238,3 +285,4 @@ router.post('/chat', requireAuth, async (req, res) => {
 });
 
 export default router;
+               
