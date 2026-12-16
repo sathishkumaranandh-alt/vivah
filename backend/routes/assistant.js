@@ -170,7 +170,8 @@ ${who}`;
 router.post('/chat', requireAuth, async (req, res) => {
   try {
     if (process.env.AI_CHAT_DISABLED === 'true' || !process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'ai_unavailable' });
-    const prefs = await getPrefs(req.userId);
+    let prefs = { ...DEFAULT_PREFS };
+    try { prefs = await getPrefs(req.userId); } catch (e) { console.error('ai chat prefs (run user_prefs.sql?):', e.message); }
     if (!prefs.ai_chat_enabled) return res.status(403).json({ error: 'ai_off' });
     if (!takeQuota(req.userId)) return res.status(429).json({ error: 'limit', limit: dailyLimit() });
 
@@ -202,7 +203,13 @@ router.post('/chat', requireAuth, async (req, res) => {
         headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({ model, max_tokens: 700, system, tools: TOOLS, messages: convo }),
       });
-      if (!r.ok) { console.error('AI chat upstream', r.status, (await r.text()).slice(0, 200)); return res.status(502).json({ error: 'ai_failed' }); }
+      if (!r.ok) {
+        const raw = (await r.text()).slice(0, 400);
+        console.error('AI chat upstream', r.status, raw);
+        let msg = '';
+        try { msg = JSON.parse(raw)?.error?.message || ''; } catch { /* ignore */ }
+        return res.status(502).json({ error: 'ai_failed', reason: `Anthropic ${r.status}${msg ? ': ' + String(msg).slice(0, 120) : ''}` });
+      }
       const out = await r.json();
       const blocks = Array.isArray(out.content) ? out.content : [];
       if (out.stop_reason === 'tool_use') {
@@ -226,7 +233,7 @@ router.post('/chat', requireAuth, async (req, res) => {
     res.json({ reply, profiles });
   } catch (e) {
     console.error('ai chat:', e.message);
-    res.status(500).json({ error: 'ai_failed' });
+    res.status(500).json({ error: 'ai_failed', reason: String(e.message || '').slice(0, 120) });
   }
 });
 
