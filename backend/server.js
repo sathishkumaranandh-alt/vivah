@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import paymentRoutes from './routes/payments.js';
 import { maintenanceGate } from './utils/maintenance.js';
 import publicStatsRoutes from './routes/publicStats.js';
+import assistantRoutes from './routes/assistant.js';
 
 
 // Route Imports
@@ -182,6 +183,7 @@ app.use('/auth', authLimiter);
 app.use(generalLimiter); 
 app.use(maintenanceGate); // 🛠️ Admin → Settings → Maintenance Mode (admins still get through)
 app.use('/public-stats', publicStatsRoutes);
+app.use('/assistant', assistantRoutes);
 
 // ============================================
 // 5. Routes
