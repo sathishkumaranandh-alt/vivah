@@ -5,8 +5,6 @@ import dotenv from 'dotenv';
 import rateLimit from 'express-rate-limit';
 import paymentRoutes from './routes/payments.js';
 import { maintenanceGate } from './utils/maintenance.js';
-import publicStatsRoutes from './routes/publicStats.js';
-import assistantRoutes from './routes/assistant.js';
 
 
 // Route Imports
@@ -33,6 +31,10 @@ import premiumRoutes from './routes/premium.js';
 import plansRoutes from './routes/plans.js';
 import telegramRoutes from './routes/telegram.js';
 import blockRoutes from './routes/blocks.js';
+import assistantRoutes from './routes/assistant.js';
+import publicStatsRoutes from './routes/publicStats.js';
+import agentRoutes from './routes/agent.js';
+import { actAsMiddleware } from './utils/actAs.js';
 
 dotenv.config();
 const app = express();
@@ -117,6 +119,7 @@ app.use(express.json({
   verify: (req, res, buf) => { req.rawBody = buf; },
 }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(actAsMiddleware); // 🤝 agents working as their managed profiles (X-Act-As header)
 
 // ============================================
 // 🛡️ 4. RATE LIMITERS
@@ -182,8 +185,6 @@ app.use('/success-stories/submit', actionLimiter);
 app.use('/auth', authLimiter);
 app.use(generalLimiter); 
 app.use(maintenanceGate); // 🛠️ Admin → Settings → Maintenance Mode (admins still get through)
-app.use('/public-stats', publicStatsRoutes);
-app.use('/assistant', assistantRoutes);
 
 // ============================================
 // 5. Routes
@@ -220,6 +221,9 @@ app.use('/plans', plansRoutes);
 app.use('/telegram', telegramRoutes);
 app.use('/payments', paymentRoutes);
 app.use('/blocks', blockRoutes);
+app.use('/assistant', assistantRoutes);
+app.use('/public-stats', publicStatsRoutes);
+app.use('/agent', agentRoutes);
 
 
 // 🛡️ FIX: Mount auditRoutes on root (/) as well so /settings works
@@ -287,5 +291,6 @@ const shutdown = (signal) => {
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+
 
         
