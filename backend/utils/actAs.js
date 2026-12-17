@@ -21,12 +21,12 @@ async function allowed(token, actAs) {
     const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
     if (!error && user) {
       const [{ data: actor }, { data: target }] = await Promise.all([
-        supabaseAdmin.from('users').select('role, is_suspended').eq('id', user.id).maybeSingle(),
+        supabaseAdmin.from('users').select('role, is_suspended, agent_rules').eq('id', user.id).maybeSingle(),
         supabaseAdmin.from('users').select('is_managed, managed_by').eq('id', actAs).maybeSingle(),
       ]);
       const fine = actor && !actor.is_suspended && target && target.is_managed === true &&
         ((actor.role === 'agent' && target.managed_by === user.id) || actor.role === 'admin');
-      ok = fine ? user.id : null;
+      ok = fine ? { id: user.id, role: actor.role, rules: actor.agent_rules || {} } : null;
     }
   } catch { ok = null; }
   if (cache.size > 2000) cache.delete(cache.keys().next().value);
@@ -40,10 +40,21 @@ export async function actAsMiddleware(req, res, next) {
   const actAs = String(raw).trim();
   const auth = req.headers.authorization || '';
   if (!UUID.test(actAs) || !auth.startsWith('Bearer ')) return res.status(400).json({ error: 'Bad act-as request' });
-  const actorId = await allowed(auth.replace('Bearer ', '').trim(), actAs);
-  if (!actorId) return res.status(403).json({ error: 'You cannot act as this profile' });
-  req.actorId = actorId;
+  const actor = await allowed(auth.replace('Bearer ', '').trim(), actAs);
+  if (!actor) return res.status(403).json({ error: 'You cannot act as this profile' });
+  req.actorId = actor.id;
+  // 🔒 admin-set rules for this agent (admins are never limited)
+  if (actor.role !== 'admin') {
+    const r = actor.rules || {}; const m = req.method; const url = req.path || '';
+    const write = m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS';
+    const deny = (what) => res.status(403).json({ error: `Admin has turned off "${what}" for your agent account.` });
+    if (write && url.startsWith('/messages') && r.chat === false) return deny('chat');
+    if (write && url.startsWith('/interests') && r.interests === false) return deny('interests');
+    if (write && (url.startsWith('/profile') || url.startsWith('/photos')) && !url.startsWith('/profile/search') && r.edit === false) return deny('edit profiles');
+    if (url.startsWith('/profile/search') && r.search === false) return deny('search');
+  }
   // requireAuth later tries to set req.userId = <agent>. This getter/setter keeps it on the managed profile.
   Object.defineProperty(req, 'userId', { get: () => actAs, set: () => {}, configurable: true, enumerable: true });
   next();
-}
+  }
+  
