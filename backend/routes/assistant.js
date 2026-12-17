@@ -217,184 +217,46 @@ function biParse(text) {
 const BI_FAQ = [
   { k: /porutham|பொருத்தம்|jathagam|horoscope|ஜாதகம்/i,
     en: 'Porutham is the horoscope match score (out of 36) between two profiles. Open any profile and tap the Porutham card to see each of the 10 poruthams, Rajju and the verdict. Horoscope details depend on your plan.',
-    ta: 'Porutham-nu sonna rendu jathagam-um evvalavu porundhum-nu 36-ku score. Edhaavadhu profile-ah open panni "Porutham" card-ah paarunga — 10 porutham, rajju, final verdict theriyum. Jathagam details unga plan-ai poruthu.' },
+    tl: 'Porutham-nu sonna rendu jathagam-um evvalavu porundhum-nu 36-ku score. Edhaavadhu profile-ah open panni "Porutham" card-ah paarunga — 10 porutham, rajju, final verdict theriyum. Jathagam details unga plan-ai poruthu.',
+    ta: 'பொருத்தம் என்பது இரு ஜாதகங்கள் எவ்வளவு பொருந்துகின்றன என்பதற்கான 36 மதிப்பெண். ஏதேனும் ஒரு சுயவிவரத்தைத் திறந்து "பொருத்தம்" கார்டைப் பாருங்கள் — 10 பொருத்தங்கள், ரஜ்ஜு, இறுதி முடிவு தெரியும். ஜாதக விவரங்கள் உங்கள் திட்டத்தைப் பொறுத்தது.' },
   { k: /photo|blur|picture|படம்|புகைப்பட/i,
     en: 'Photos follow each member\'s privacy setting: everyone, only matches (after an accepted interest), or hidden. Blurred photos unlock when the owner allows it. You can set your own photo privacy in Settings → Privacy.',
-    ta: 'Photo-vai yaar paakkalaam-nu avanga avanga privacy setting-ku thaan: ellarum / matches mattum (interest accept aana piragu) / hide. Blur aana photo owner allow pannaa thaan theriyum. Ungal photo privacy-ah Settings → Privacy-la maathalaam.' },
+    tl: 'Photo-vai yaar paakkalaam-nu avanga avanga privacy setting-ku thaan: ellarum / matches mattum (interest accept aana piragu) / hide. Blur aana photo owner allow pannaa thaan theriyum. Ungal photo privacy-ah Settings → Privacy-la maathalaam.',
+    ta: 'புகைப்படத்தை யார் பார்க்கலாம் என்பது ஒவ்வொருவரின் தனியுரிமை அமைப்பைப் பொறுத்தது: அனைவரும் / பொருத்தங்கள் மட்டும் (ஆர்வம் ஏற்கப்பட்ட பின்) / மறைக்கப்பட்டது. உங்கள் அமைப்பை Settings → Privacy-ல் மாற்றலாம்.' },
   { k: /phone|contact|number|mobile|whatsapp|தொடர்பு|போன்/i,
     en: 'Contact details are shown only as per the member\'s privacy setting, usually after an interest is accepted or with a suitable plan. You can send a Contact Request from their profile.',
-    ta: 'Phone / contact details member-oda privacy-ku ettha thaan theriyum — pothuva interest accept aana piragu, illa plan irundha. Profile-la "Contact Request" anuppalaam.' },
+    tl: 'Phone / contact details member-oda privacy-ku ettha thaan theriyum — pothuva interest accept aana piragu, illa plan irundha. Profile-la "Contact Request" anuppalaam.',
+    ta: 'தொடர்பு விவரங்கள் உறுப்பினரின் தனியுரிமை அமைப்புப்படியே தெரியும் — பொதுவாக ஆர்வம் ஏற்கப்பட்ட பின் அல்லது தகுந்த திட்டத்துடன். சுயவிவரத்தில் "Contact Request" அனுப்பலாம்.' },
   { k: /interest|shortlist|like|send|ஆர்வம்/i,
     en: 'To show interest, open a profile and tap "Send Interest". If they accept, you become a match and can chat. Use the heart/shortlist to save profiles for later. See everything under Interests in the menu.',
-    ta: 'Interest anuppa: profile open panni "Send Interest" click pannunga. Avanga accept panninaa match aagi chat pannalaam. Shortlist-la save pannina piragu paakkalaam. Ellam menu-la Interests-la irukku.' },
+    tl: 'Interest anuppa: profile open panni "Send Interest" click pannunga. Avanga accept panninaa match aagi chat pannalaam. Shortlist-la save pannina piragu paakkalaam. Ellam menu-la Interests-la irukku.',
+    ta: 'ஆர்வம் தெரிவிக்க சுயவிவரத்தைத் திறந்து "Send Interest" அழுத்துங்கள். அவர்கள் ஏற்றால் பொருத்தமாகி அரட்டை செய்யலாம். பிடித்தவற்றை Shortlist-ல் சேமிக்கலாம். எல்லாம் மெனுவில் Interests-ல் உள்ளது.' },
   { k: /plan|premium|price|pay|subscription|boost|கட்டண/i,
     en: 'Plans unlock more features such as horoscope details, contact access and boosts. See Menu → Subscription for current plans and prices.',
-    ta: 'Plan eduthaa jathagam details, contact access, boost pola features kidaikkum. Current plan / vilai-ah Menu → Subscription-la paarunga.' },
+    tl: 'Plan eduthaa jathagam details, contact access, boost pola features kidaikkum. Current plan / vilai-ah Menu → Subscription-la paarunga.',
+    ta: 'திட்டம் எடுத்தால் ஜாதக விவரங்கள், தொடர்பு அணுகல், பூஸ்ட் போன்ற வசதிகள் கிடைக்கும். தற்போதைய திட்டங்கள் மற்றும் விலையை Menu → Subscription-ல் பாருங்கள்.' },
   { k: /voice|audio|record|குரல்/i,
     en: 'Record a voice intro (up to 60 seconds) from Settings → AI & Voice or on your own Profile page. You choose who can listen: only matches, all members, or nobody.',
-    ta: 'Voice intro (60 second varai) Settings → AI & Voice-la illa ungal Profile page-la record pannalaam. Yaar ketkalaam-nu neenga thaan mudivu pannalaam: matches mattum / ellarum / yarum illa.' },
+    tl: 'Voice intro (60 second varai) Settings → AI & Voice-la illa ungal Profile page-la record pannalaam. Yaar ketkalaam-nu neenga thaan mudivu pannalaam: matches mattum / ellarum / yarum illa.',
+    ta: 'குரல் அறிமுகத்தை (60 வினாடி வரை) Settings → AI & Voice-ல் அல்லது உங்கள் Profile பக்கத்தில் பதிவு செய்யலாம். யார் கேட்கலாம் என்பதை நீங்களே தேர்வு செய்யலாம்: பொருத்தங்கள் மட்டும் / அனைவரும் / யாரும் இல்லை.' },
   { k: /verify|verified|tick|சரிபார்/i,
     en: 'The ✔ badge means the profile has been verified by our team. Complete your profile and follow the verification steps in your Dashboard to get it.',
-    ta: '✔ badge-na namma team verify pannittanga-nu artham. Ungal profile-ah complete panni Dashboard-la irukkura verification steps follow pannunga.' },
+    tl: '✔ badge-na namma team verify pannittanga-nu artham. Ungal profile-ah complete panni Dashboard-la irukkura verification steps follow pannunga.',
+    ta: '✔ குறி என்றால் எங்கள் குழு அந்த சுயவிவரத்தைச் சரிபார்த்துள்ளது என்று பொருள். உங்கள் சுயவிவரத்தை முழுமைப்படுத்தி Dashboard-ல் உள்ள சரிபார்ப்பு படிகளைப் பின்பற்றுங்கள்.' },
   { k: /delete|remove account|hide profile|நீக்க/i,
     en: 'You can hide or delete your profile from Settings → Account / Privacy.',
-    ta: 'Profile-ah hide / delete panna Settings → Account / Privacy-la pogalaam.' },
+    tl: 'Profile-ah hide / delete panna Settings → Account / Privacy-la pogalaam.',
+    ta: 'சுயவிவரத்தை மறைக்க / நீக்க Settings → Account / Privacy-க்குச் செல்லுங்கள்.' },
   { k: /safe|fake|scam|fraud|பாதுகாப்/i,
     en: 'Stay safe: never send money, meet in public places first, involve family, and report suspicious profiles. Verified (✔) profiles have been checked by our team.',
-    ta: 'Paadhukaappu: panam anuppaadheenga, mudhal sandhippu pothu edathula vaiyungal, kudumbathai serungal, sandhegam irundha report pannunga. ✔ profiles-ah namma team check pannirukkanga.' },
+    tl: 'Paadhukaappu: panam anuppaadheenga, mudhal sandhippu pothu edathula vaiyungal, kudumbathai serungal, sandhegam irundha report pannunga. ✔ profiles-ah namma team check pannirukkanga.',
+    ta: 'பாதுகாப்பு: பணம் அனுப்பாதீர்கள், முதல் சந்திப்பை பொது இடத்தில் வையுங்கள், குடும்பத்தினரையும் இணைத்துக்கொள்ளுங்கள், சந்தேகமான சுயவிவரங்களைப் புகாரளியுங்கள். ✔ சுயவிவரங்களை எங்கள் குழு சரிபார்த்துள்ளது.' },
 ];
 
-async function builtinAnswer({ msgs, prefs, me, runSearch, authHeader, cookie, communities }) {
-  const lang = prefs.ai_lang === 'en' ? 'en' : 'ta';
-  const pick = (o) => (lang === 'en' ? o.en : o.ta);
-  const last = msgs[msgs.length - 1].content;
-  const userTexts = msgs.filter((m) => m.role === 'user').slice(-3).map((m) => m.content);
-
-  // 1) profile search request?
-  let filters = {};
-  for (const t of userTexts) filters = { ...filters, ...biParse(t) };
-  const lastT = last.toLowerCase();
-  const com = (communities || []).find((c) => c && c.name && (lastT.includes(String(c.name).toLowerCase()) || lastT.includes(String(c.slug || '').toLowerCase()))) ||
-              (communities || []).find((c) => c && c.name && userTexts.some((t) => t.toLowerCase().includes(String(c.name).toLowerCase())));
-  if (com) filters.community = com.slug || com.name;
-  const current = biParse(last);
-  const wantsSearch = /find|search|show|match|profile|looking|need|venum|vendum|thedu|தேடு|வேண்டும்|பாரு|காட்டு|groom|bride|boy|girl|மாப்பிள்ளை|பெண்/i.test(last) || Object.keys(current).length > 0 || !!com;
-  const faq = BI_FAQ.find((x) => x.k.test(last));
-  if (faq && !(Object.keys(current).length > 1)) return { reply: pick(faq), profiles: [] };
-
-  if (wantsSearch) {
-    const r = await runSearch(authHeader, cookie, filters, me?.gender);
-    const list = r.results || [];
-    const bits = [filters.gender === 'male' ? 'groom' : filters.gender === 'female' ? 'bride' : null, filters.location, filters.community, (filters.age_min && filters.age_max) ? `${filters.age_min}-${filters.age_max}` : null, filters.religion].filter(Boolean).join(', ');
-    if (list.length === 0) {
-      return { profiles: [], reply: lang === 'en'
-        ? `I could not find profiles${bits ? ` for (${bits})` : ''}. Try a wider age range, another city, or remove the community filter.`
-        : `${bits ? `(${bits}) ` : ''}-ku profile edhuvum kidaikkala. Age range-ah konjam periyadhaa, vera city, illa community filter-ah eduthuttu try pannunga.` };
-    }
-    const lock = r.rasi_locked ? (lang === 'en' ? ' (Rasi filter needs a plan with horoscope access, so it was skipped.)' : ' (Rasi filter-ku jathagam access plan venum, adhanaala skip pannitten.)') : '';
-    return { profiles: list, reply: lang === 'en'
-      ? `Found ${list.length} profile${list.length > 1 ? 's' : ''}${bits ? ` for ${bits}` : ''}. Tap a card below to open it.${lock}`
-      : `${bits ? `${bits} -ku ` : ''}${list.length} profile kidaichadhu. Keezhe card-ah click panni paarunga.${lock}` };
-  }
-
-  // 2) small talk / fallback
-  if (/^(hi|hello|hey|vanakkam|வணக்கம்|hai)\b/i.test(last.trim())) {
-    return { profiles: [], reply: lang === 'en' ? 'Hello! 👋 Tell me what kind of match you are looking for, e.g. "Nadar groom 26-30 Madurai", or ask how the site works.' : 'வணக்கம்! 👋 Eppadi match venum-nu sollunga, example: "Nadar groom 26-30 Madurai". Illa site eppadi velai seiyudhu-nu kelunga.' };
-  }
-  if (/thank|nandri|நன்றி/i.test(last)) return { profiles: [], reply: lang === 'en' ? 'You are welcome! 😊' : 'Nandri! 😊 Vera edhaavadhu venumna kelunga.' };
-  return { profiles: [], reply: lang === 'en'
-    ? 'I can search profiles (e.g. "Mudaliyar bride 24-28 Chennai") and explain porutham, privacy, interests, plans and voice intro. What would you like?'
-    : 'Naan profile search pannalaam (example: "Mudaliyar bride 24-28 Chennai"). Porutham, privacy, interest, plan, voice intro pathi-um solven. Enna venum?' };
-}
-
-router.post('/chat', requireAuth, async (req, res) => {
-  try {
-    const cfg = aiConfig();
-    if (!cfg) return res.status(503).json({ error: 'ai_unavailable' });
-    if (cfg.kind === 'openai' && !cfg.model) return res.status(503).json({ error: 'ai_unavailable', reason: 'Set AI_CHAT_MODEL on the server' });
-    let prefs = { ...DEFAULT_PREFS };
-    try { prefs = await getPrefs(req.userId); } catch (e) { console.error('ai chat prefs (run user_prefs.sql?):', e.message); }
-    if (!prefs.ai_chat_enabled) return res.status(403).json({ error: 'ai_off' });
-    if (!takeQuota(req.userId)) return res.status(429).json({ error: 'limit', limit: dailyLimit() });
-
-    const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const msgs = incoming.slice(-12)
-      .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-      .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) }));
-    while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-    if (msgs.length === 0 || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'Say something first' });
-
-    let me = null;
-    if (prefs.ai_use_profile) {
-      const { data } = await supabaseAdmin.from('users').select('gender, age, location, community, religion').eq('id', req.userId).maybeSingle();
-      me = data || null;
-    }
-    let siteName = 'Vivaha Matrimony';
-    try { siteName = clean(req.body?.site_name || siteName, 40) || siteName; } catch {}
-
-    const system = systemPrompt(prefs, me, siteName);
-    const authHeader = req.headers.authorization || '';
-    let profiles = [];
-    let reply = '';
-    const upstreamFail = async (r) => {
-      const raw = (await r.text()).slice(0, 400);
-      console.error('AI chat upstream', r.status, raw);
-      let msg = '';
-      try { const j = JSON.parse(raw); msg = j?.error?.message || j?.[0]?.error?.message || ''; } catch { /* ignore */ }
-      return res.status(502).json({ error: 'ai_failed', reason: `AI ${r.status}${msg ? ': ' + String(msg).slice(0, 120) : ''}` });
-    };
-    const runTool = async (name, input) => {
-      if (name !== 'search_profiles') return { error: 'unknown_tool' };
-      try { const p = await runSearch(authHeader, req.headers.cookie, input || {}, me?.gender); if (p.results) profiles = p.results; return p; }
-      catch (e) { console.error('ai search:', e.message); return { error: 'search_failed' }; }
-    };
-
-    if (cfg.kind === 'builtin') {
-      let communities = [];
-      try {
-        const cr = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/communities`, { headers: { Authorization: authHeader } });
-        if (cr.ok) { const cd = await cr.json(); communities = Array.isArray(cd) ? cd : (cd.communities || []); }
-      } catch { /* communities optional */ }
-      const out = await builtinAnswer({ msgs, prefs, me, runSearch, authHeader, cookie: req.headers.cookie, communities });
-      return res.json(out);
-    }
-
-    if (cfg.kind === 'anthropic') {
-      let convo = msgs.map((m) => ({ role: m.role, content: m.content }));
-      for (let step = 0; step < 4; step++) {
-        const r = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model: cfg.model, max_tokens: 700, system, tools: TOOLS, messages: convo }),
-        });
-        if (!r.ok) return await upstreamFail(r);
-        const out = await r.json();
-        const blocks = Array.isArray(out.content) ? out.content : [];
-        if (out.stop_reason === 'tool_use') {
-          convo.push({ role: 'assistant', content: blocks });
-          const results = [];
-          for (const b of blocks.filter((x) => x.type === 'tool_use')) {
-            results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(await runTool(b.name, b.input)) });
-          }
-          convo.push({ role: 'user', content: results });
-          continue;
-        }
-        reply = blocks.filter((x) => x.type === 'text').map((x) => x.text).join('\n').trim();
-        break;
-      }
-    } else {
-      // OpenAI-compatible (Groq, Gemini, OpenRouter, ...)
-      const oaTools = TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
-      let convo = [{ role: 'system', content: system }, ...msgs.map((m) => ({ role: m.role, content: m.content }))];
-      for (let step = 0; step < 4; step++) {
-        const r = await fetch(`${cfg.base}/chat/completions`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', Authorization: `Bearer ${cfg.key}` },
-          body: JSON.stringify({ model: cfg.model, max_tokens: 700, messages: convo, tools: oaTools }),
-        });
-        if (!r.ok) return await upstreamFail(r);
-        const out = await r.json();
-        const msg = out?.choices?.[0]?.message || {};
-        const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-        if (calls.length > 0) {
-          convo.push({ role: 'assistant', content: msg.content || null, tool_calls: calls });
-          for (const c of calls) {
-            let input = {};
-            try { input = JSON.parse(c.function?.arguments || '{}'); } catch { /* ignore */ }
-            convo.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(await runTool(c.function?.name, input)) });
-          }
-          continue;
-        }
-        reply = String(msg.content || '').trim();
-        break;
-      }
-    }
-    if (!reply) reply = 'Sorry, I could not finish that. Please try again.';
-    res.json({ reply, profiles });
-  } catch (e) {
-    console.error('ai chat:', e.message);
-    res.status(500).json({ error: 'ai_failed', reason: String(e.message || '').slice(0, 120) });
-  }
-});
-
-export default router;
+// language of the reply: member's setting, or (auto) the language they typed in
+function biLang(prefs, text) {
+  if (prefs.ai_lang === 'en') return 'en';
+  if (prefs.ai_lang === 'ta') return 'ta';
+  if (prefs.ai_lang === 'tanglish') return 'tl';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
+  if (/\b(venum|vendum|illa|illai|pannu|pannunga|sollu|solunga|enna|epdi|eppa
