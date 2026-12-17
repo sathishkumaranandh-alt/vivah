@@ -73,7 +73,7 @@ export async function getEffectivePermissions(userId) {
   if (!userId) return empty;
   try {
     const [{ data: u }, sub] = await Promise.all([
-      supabaseAdmin.from("users").select("custom_permissions").eq("id", userId).maybeSingle(),
+      supabaseAdmin.from("users").select("custom_permissions, is_managed, managed_by").eq("id", userId).maybeSingle(),
       getActiveSubscription(userId),
     ]);
     const plan = sub?.plan || "Free";
@@ -93,8 +93,19 @@ export async function getEffectivePermissions(userId) {
       ...Object.keys(planPerms || {}),
       ...Object.keys(custom || {}).filter((k) => custom[k] === true || typeof custom[k] === "number"),
     ]);
+    // 🤝 a profile managed by an agent works with the AGENT's plan + permissions (the better of the two)
+    let isPaidFinal = isPaid;
+    if (u?.is_managed && u?.managed_by) {
+      const ag = await getEffectivePermissions(u.managed_by);
+      Object.keys(ag.perms || {}).forEach((k) => {
+        const v = ag.perms[k];
+        if (v === true) { perms[k] = true; explicitKeys.add(k); }
+        else if (typeof v === "number" && (typeof perms[k] !== "number" || v > perms[k])) perms[k] = v;
+      });
+      if (ag.isPaid) isPaidFinal = true;
+    }
     Object.defineProperty(perms, "__explicit", { value: explicitKeys, enumerable: false });
-    return { plan, isPaid, sub, perms, planPerms, custom };
+    return { plan, isPaid: isPaidFinal, sub, perms, planPerms, custom };
   } catch {
     return empty;
   }
@@ -156,4 +167,5 @@ export async function getPlanFeatures(planName) {
   const row = await getPlanRow(planName);
   return row ? planFeatureList(row.permissions) : [];
         }
-      
+
+  
