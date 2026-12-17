@@ -18,7 +18,7 @@ const strongPassword = () => crypto.randomBytes(18).toString('base64url') + 'aA1
 
 async function loadMe(req, res, next) {
   try {
-    const { data } = await supabaseAdmin.from('users').select('id, role, name, agent_max_profiles, is_suspended').eq('id', req.userId).maybeSingle();
+    const { data } = await supabaseAdmin.from('users').select('id, role, name, agent_max_profiles, is_suspended, agent_rules').eq('id', req.userId).maybeSingle();
     if (!data) return res.status(403).json({ error: 'Not allowed' });
     req.me = data; next();
   } catch (e) { res.status(500).json({ error: 'Check failed' }); }
@@ -100,13 +100,14 @@ router.get('/profiles', needAgent, async (req, res) => {
     }
     const profiles = (data || []).map((p) => ({ ...p, age: p.age || calcAge(p.dob), stats: stats[p.id] }));
     const total = profiles.reduce((a, p) => ({ received: a.received + p.stats.received, pending: a.pending + p.stats.pending, accepted: a.accepted + p.stats.accepted, sent: a.sent + p.stats.sent }), { received: 0, pending: 0, accepted: 0, sent: 0 });
-    res.json({ profiles, report: { profiles: profiles.length, limit: req.me.agent_max_profiles || null, ...total } });
+    res.json({ rules: req.me.agent_rules || {}, profiles, report: { profiles: profiles.length, limit: req.me.agent_max_profiles || null, ...total } });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 router.post('/profiles', needAgent, async (req, res) => {
   const b = req.body || {};
   try {
+    if (req.me.role !== 'admin' && (req.me.agent_rules || {}).create_profiles === false) return res.status(403).json({ error: 'Admin has turned off profile creation for your account.' });
     if (req.me.agent_max_profiles && req.me.role !== 'admin') {
       const { count } = await supabaseAdmin.from('users').select('id', { count: 'exact', head: true }).eq('managed_by', req.userId);
       if ((count || 0) >= req.me.agent_max_profiles) return res.status(403).json({ error: `Profile limit reached (${req.me.agent_max_profiles}). Ask admin to increase it.` });
@@ -140,10 +141,65 @@ router.post('/profiles', needAgent, async (req, res) => {
 
 router.delete('/profiles/:id', needAgent, async (req, res) => {
   try {
+    if (req.me.role !== 'admin' && (req.me.agent_rules || {}).delete_profiles === false) return res.status(403).json({ error: 'Admin has turned off deleting profiles for your account.' });
     const { data: p } = await supabaseAdmin.from('users').select('id, is_managed, managed_by').eq('id', req.params.id).maybeSingle();
     if (!p || !p.is_managed || (req.me.role !== 'admin' && p.managed_by !== req.userId)) return res.status(403).json({ error: 'Not your profile' });
     await supabaseAdmin.auth.admin.deleteUser(p.id).catch(() => {});
     await supabaseAdmin.from('users').delete().eq('id', p.id);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ---------------- ADMIN: rules, permissions & plan of one agent ----------------
+const RULE_KEYS = ['create_profiles', 'edit_profiles', 'delete_profiles', 'chat', 'interests', 'search'];
+// standard member permissions (same keys as the plan / "User permissions" page) the admin can switch on for an agent
+const PERM_KEYS = ['can_view_paid_profiles', 'contact_access', 'see_full_photo', 'advanced_search', 'see_horoscope', 'see_income', 'see_dob', 'unlimited_chat', 'interest_to_anyone', 'see_visitors'];
+
+router.get('/admin/agents/:id/rules', needAdmin, async (req, res) => {
+  try {
+    const { data: u } = await supabaseAdmin.from('users').select('agent_rules, custom_permissions').eq('id', req.params.id).eq('role', 'agent').maybeSingle();
+    if (!u) return res.status(404).json({ error: 'Agent not found' });
+    const { data: sub } = await supabaseAdmin.from('subscriptions').select('plan, expires_at').eq('user_id', req.params.id).eq('status', 'active').gte('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: plans } = await supabaseAdmin.from('membership_plans').select('name, duration_days').eq('is_active', true).order('display_order', { ascending: true });
+    const rules = {}; RULE_KEYS.forEach((k) => { rules[k] = (u.agent_rules || {})[k] !== false; });
+    const perms = {}; PERM_KEYS.forEach((k) => { perms[k] = (u.custom_permissions || {})[k] === true; });
+    res.json({ rules, perms, plan: sub || null, plans: (plans || []).filter((p) => String(p.name).toLowerCase() !== 'free') });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/admin/agents/:id/rules', needAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const { data: u } = await supabaseAdmin.from('users').select('agent_rules, custom_permissions').eq('id', req.params.id).eq('role', 'agent').maybeSingle();
+    if (!u) return res.status(404).json({ error: 'Agent not found' });
+    const rules = { ...(u.agent_rules || {}) };
+    RULE_KEYS.forEach((k) => { if (k in (b.rules || {})) rules[k] = !!b.rules[k]; });
+    const custom = { ...(u.custom_permissions || {}) };
+    PERM_KEYS.forEach((k) => { if (k in (b.perms || {})) { if (b.perms[k]) custom[k] = true; else delete custom[k]; } });
+    const { error } = await supabaseAdmin.from('users').update({ agent_rules: rules, custom_permissions: custom }).eq('id', req.params.id);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// admin gives a paid plan (from membership_plans) to ANY member / agent
+router.post('/admin/grant-plan/:userId', needAdmin, async (req, res) => {
+  try {
+    const name = clean(req.body?.plan, 60);
+    const { data: plan } = await supabaseAdmin.from('membership_plans').select('name, duration_days').ilike('name', String(name || '').replace(/[\\%_]/g, '\\$&')).limit(1).maybeSingle();
+    if (!plan || String(plan.name).toLowerCase() === 'free') return res.status(400).json({ error: 'Plan not found' });
+    const days = Math.min(3650, Math.max(1, Math.floor(+req.body?.days || plan.duration_days || 30)));
+    const now = new Date(); const exp = new Date(now.getTime() + days * 86400000);
+    await supabaseAdmin.from('subscriptions').update({ status: 'cancelled', updated_at: now.toISOString() }).eq('user_id', req.params.userId).eq('status', 'active');
+    const { error } = await supabaseAdmin.from('subscriptions').insert([{ user_id: req.params.userId, plan: plan.name, status: 'active', amount: 0, started_at: now.toISOString(), expires_at: exp.toISOString(), payment_id: `GIFT_${Date.now()}` }]);
+    if (error) throw error;
+    res.json({ success: true, message: `${plan.name} given for ${days} days` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete('/admin/grant-plan/:userId', needAdmin, async (req, res) => {
+  try {
+    await supabaseAdmin.from('subscriptions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('user_id', req.params.userId).eq('status', 'active');
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
