@@ -34,6 +34,8 @@ import blockRoutes from './routes/blocks.js';
 import assistantRoutes from './routes/assistant.js';
 import publicStatsRoutes from './routes/publicStats.js';
 import agentRoutes from './routes/agent.js';
+import horoscopeRoutes from './routes/horoscope.js';
+import helpRequestRoutes from './routes/helpRequests.js';
 import { actAsMiddleware } from './utils/actAs.js';
 
 dotenv.config();
@@ -224,6 +226,8 @@ app.use('/blocks', blockRoutes);
 app.use('/assistant', assistantRoutes);
 app.use('/public-stats', publicStatsRoutes);
 app.use('/agent', agentRoutes);
+app.use('/horoscope', horoscopeRoutes);
+app.use('/help-requests', helpRequestRoutes);
 
 
 // 🛡️ FIX: Mount auditRoutes on root (/) as well so /settings works
@@ -293,4 +297,4 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 
-        
+                
