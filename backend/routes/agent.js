@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import { requireAuth } from '../utils/auth.js';
+import { getEffectivePermissions, perm } from '../utils/plan.js';
 
 dotenv.config();
 const router = express.Router();
@@ -204,4 +205,84 @@ router.delete('/admin/grant-plan/:userId', needAdmin, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-export default router;
+// ---------------- AGENT: one inbox for ALL managed profiles ----------------
+// Reading is done here (across every profile). Answering interests / reading + sending chat / contact requests
+// use the normal routes with the "X-Act-As: <profile id>" header for just that call.
+async function myProfiles(req) {
+  let q = supabaseAdmin.from('users').select('id, name, gender, age, photo_url, community').eq('is_managed', true);
+  if (req.me.role !== 'admin') q = q.eq('managed_by', req.userId);
+  const { data } = await q.limit(500);
+  return data || [];
+}
+const personCard = (u, { accepted, canContact }) => {
+  if (!u) return null;
+  const photoHidden = u.photo_privacy === 'private' || (u.photo_privacy === 'matches' && !accepted);
+  const contactHidden = u.contact_privacy === 'private' || (u.contact_privacy === 'matches' && !accepted);
+  return {
+    id: u.id, name: u.name, age: u.age, gender: u.gender, location: u.location, community: u.community, occupation: u.occupation, education: u.education,
+    is_verified: !!u.is_verified, photo_url: photoHidden ? null : u.photo_url,
+    mobile: canContact && !contactHidden ? u.mobile : null,
+    contact_locked: !canContact ? 'plan' : contactHidden ? 'privacy' : null,
+  };
+};
+const PERSON_COLS = 'id, name, age, gender, location, community, occupation, education, is_verified, photo_url, photo_privacy, contact_privacy, mobile';
+
+router.get('/inbox', needAgent, async (req, res) => {
+  try {
+    const profiles = await myProfiles(req);
+    const ids = profiles.map((p) => p.id);
+    if (!ids.length) return res.json({ profiles: [], interests: [], matches: [], contactRequests: [], unread: {}, totals: { pending: 0, unread: 0, contact: 0, matches: 0 } });
+    const nameOf = Object.fromEntries(profiles.map((p) => [p.id, p]));
+    const perms = req.me.role === 'admin' ? null : (await getEffectivePermissions(req.userId)).perms;
+    const canContact = req.me.role === 'admin' || perm(perms.contact_access);
+
+    const [{ data: recv }, { data: sent }, { data: cr }, { data: unreadRows }] = await Promise.all([
+      supabaseAdmin.from('interests').select('id, sender_id, receiver_id, status, created_at').in('receiver_id', ids).order('created_at', { ascending: false }).limit(300),
+      supabaseAdmin.from('interests').select('id, sender_id, receiver_id, status, created_at').in('sender_id', ids).eq('status', 'accepted').limit(300),
+      supabaseAdmin.from('contact_requests').select('id, owner_id, requester_id, status, created_at').in('owner_id', ids).eq('status', 'pending').order('created_at', { ascending: false }).limit(100),
+      supabaseAdmin.from('messages').select('receiver_id, sender_id').in('receiver_id', ids).eq('is_read', false).limit(2000),
+    ]);
+
+    const otherIds = new Set();
+    (recv || []).forEach((i) => otherIds.add(i.sender_id));
+    (sent || []).forEach((i) => otherIds.add(i.receiver_id));
+    (cr || []).forEach((r) => otherIds.add(r.requester_id));
+    const users = {};
+    if (otherIds.size) {
+      const { data: us } = await supabaseAdmin.from('users').select(PERSON_COLS).in('id', [...otherIds]);
+      (us || []).forEach((u) => { users[u.id] = u; });
+    }
+
+    const interests = (recv || []).map((i) => ({
+      id: i.id, status: i.status, created_at: i.created_at,
+      profile: { id: i.receiver_id, name: nameOf[i.receiver_id]?.name, photo_url: nameOf[i.receiver_id]?.photo_url },
+      sender: personCard(users[i.sender_id], { accepted: i.status === 'accepted', canContact }),
+    }));
+
+    // matches = accepted in either direction (these can chat and be phoned)
+    const seen = new Set(); const matches = [];
+    const addMatch = (pid, oid, at) => { const k = pid + '|' + oid; if (seen.has(k)) return; seen.add(k); matches.push({ profile: { id: pid, name: nameOf[pid]?.name, photo_url: nameOf[pid]?.photo_url }, other: personCard(users[oid], { accepted: true, canContact }), at }); };
+    (recv || []).filter((i) => i.status === 'accepted').forEach((i) => addMatch(i.receiver_id, i.sender_id, i.created_at));
+    (sent || []).forEach((i) => addMatch(i.sender_id, i.receiver_id, i.created_at));
+
+    const contactRequests = (cr || []).map((r) => ({ id: r.id, created_at: r.created_at, profile: { id: r.owner_id, name: nameOf[r.owner_id]?.name }, requester: personCard(users[r.requester_id], { accepted: false, canContact: false }) }));
+    const unread = {}; (unreadRows || []).forEach((m) => { const k = m.receiver_id + '|' + m.sender_id; unread[k] = (unread[k] || 0) + 1; });
+
+    res.json({
+      profiles, interests, matches, contactRequests, unread,
+      totals: { pending: interests.filter((i) => i.status === 'pending').length, unread: (unreadRows || []).length, contact: contactRequests.length, matches: matches.length },
+    });
+  } catch (e) { console.error('agent inbox:', e.message); res.status(500).json({ error: e.message }); }
+});
+
+router.get('/conversations', needAgent, async (req, res) => {
+  try {
+    const profiles = await myProfiles(req);
+    const ids = profiles.map((p) => p.id);
+    if (!ids.length) return res.json({ conversations: [] });
+    const nameOf = Object.fromEntries(profiles.map((p) => [p.id, p]));
+    const idList = ids.join(',');
+    const { data: msgs } = await supabaseAdmin.from('messages').select('sender_id, receiver_id, text, image_url, timestamp, is_read').or(`sender_id.in.(${idList}),receiver_id.in.(${idList})`).order('timestamp', { ascending: false }).limit(800);
+    const map = new Map();
+    for (const m of msgs || []) {
+      const mine = ids.includes(m.sender_id) ? m.sender_id : m.r
