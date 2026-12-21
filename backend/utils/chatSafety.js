@@ -137,6 +137,28 @@ export async function aiReview(text) {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
+// Photo check (Anthropic vision only). Returns 'safe' | 'nudity' | 'contact' | null (unknown => allow)
+export async function aiImageReview(url) {
+  if (process.env.CHAT_AI_MODERATION === 'off' || !process.env.ANTHROPIC_API_KEY) return null;
+  if (!/^https:\/\//i.test(String(url || ''))) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: process.env.AI_CHAT_MODEL || 'claude-haiku-5-5', max_tokens: 6,
+        system: 'You moderate photos sent in a matrimony chat. Answer ONE word: nudity (nude, sexual or explicit), contact (a phone number, UPI/QR, email or social-media id is visible as text), or safe. Normal portraits, family, outdoor, wedding photos are safe.',
+        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'url', url } }, { type: 'text', text: 'Classify this photo.' }] }],
+      }),
+    });
+    const j = await r.json();
+    const w = String(j?.content?.[0]?.text || '').toLowerCase().match(/nudity|contact|safe/);
+    return w ? w[0] : null;
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
 export const BLOCK_MESSAGES = {
   abuse: 'Mariyaadhaiyaana vaarthaigal mattum payanpaduthunga. Indha message anuppa mudiyaadhu.',
   threat: 'Mirattal / threat messages anumathi illai. Thodarndhaal account block aagum.',
