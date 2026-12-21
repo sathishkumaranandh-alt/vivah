@@ -84,6 +84,17 @@ export function ruleCheck(rawText) {
   return { level, flags, contact, original };
 }
 
+// ---- split-number protection (number sent in 2-3 pieces)
+export function digitInfo(text) {
+  const t = asciiDigits(text);
+  const digits = (t.match(/\d/g) || []).length;
+  const rest = t.replace(/[\s\d.\-()+,]/g, '').length;
+  return { digits, heavy: digits >= 3 && digits >= rest };
+}
+export function maskDigitRuns(text) {
+  return asciiDigits(text).replace(/(?:\d[\s.\-()]*){2,}\d/g, '••• hidden •••');
+}
+
 export function maskContact(text, { phone = true, link = true } = {}) {
   let t = asciiDigits(text);
   if (link) t = t.replace(URL_RE, '••• link hidden •••').replace(EMAIL_RE, '••• email hidden •••').replace(HANDLE_RE, '••• id hidden •••');
