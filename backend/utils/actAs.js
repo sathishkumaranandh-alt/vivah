@@ -43,6 +43,8 @@ export async function actAsMiddleware(req, res, next) {
   const actor = await allowed(auth.replace('Bearer ', '').trim(), actAs);
   if (!actor) return res.status(403).json({ error: 'You cannot act as this profile' });
   req.actorId = actor.id;
+  req.actorRole = actor.role;
+  req.actorRules = actor.rules || {};
   // 🔒 admin-set rules for this agent (admins are never limited)
   if (actor.role !== 'admin') {
     const r = actor.rules || {}; const m = req.method; const url = req.path || '';
@@ -56,5 +58,4 @@ export async function actAsMiddleware(req, res, next) {
   // requireAuth later tries to set req.userId = <agent>. This getter/setter keeps it on the managed profile.
   Object.defineProperty(req, 'userId', { get: () => actAs, set: () => {}, configurable: true, enumerable: true });
   next();
-  }
-  
+}
