@@ -2,6 +2,12 @@
 // Never returns the agent's phone / e-mail.
 import supabase from '../supabaseClient.js';
 
+// Profiles run by the admin team show as OFFICIAL (not as a normal agent)
+function cardOf(a) {
+  if (a.role === 'admin') return { id: a.id, name: 'Deltawedds Team', code: 'OFFICIAL', business: 'Deltawedds Matrimony', city: null, verified: true };
+  return { id: a.id, name: a.name || 'Agent', code: a.agent_code || null, business: a.agent_business || null, city: a.agent_city || null, verified: a.agent_status === 'verified' };
+}
+
 export async function agentCardsFor(userIds) {
   const out = {}; // userId -> card
   try {
@@ -11,12 +17,12 @@ export async function agentCardsFor(userIds) {
     const agentIds = [...new Set((managed || []).map((m) => m.managed_by).filter(Boolean))];
     if (!agentIds.length) return out;
     const { data: agents } = await supabase.from('users')
-      .select('id, name, agent_code, agent_business, agent_city, agent_status').in('id', agentIds);
+      .select('id, name, role, agent_code, agent_business, agent_city, agent_status').in('id', agentIds);
     const byId = Object.fromEntries((agents || []).map((a) => [a.id, a]));
     (managed || []).forEach((m) => {
       const a = byId[m.managed_by];
       if (!a) return;
-      out[m.id] = { id: a.id, name: a.name || 'Agent', code: a.agent_code || null, business: a.agent_business || null, city: a.agent_city || null, verified: a.agent_status === 'verified' };
+      out[m.id] = cardOf(a);
     });
   } catch (e) { console.error('agentCardsFor error:', e?.message); }
   return out;
@@ -28,8 +34,8 @@ export async function agentCardsByAgentId(agentIds) {
   try {
     const ids = [...new Set((agentIds || []).filter(Boolean))];
     if (!ids.length) return out;
-    const { data: agents } = await supabase.from('users').select('id, name, agent_code, agent_business, agent_city, agent_status').in('id', ids);
-    (agents || []).forEach((a) => { out[a.id] = { id: a.id, name: a.name || 'Agent', code: a.agent_code || null, business: a.agent_business || null, city: a.agent_city || null, verified: a.agent_status === 'verified' }; });
+    const { data: agents } = await supabase.from('users').select('id, name, role, agent_code, agent_business, agent_city, agent_status').in('id', ids);
+    (agents || []).forEach((a) => { out[a.id] = cardOf(a); });
   } catch (e) { console.error('agentCardsByAgentId error:', e?.message); }
   return out;
 }
