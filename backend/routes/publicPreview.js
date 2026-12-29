@@ -44,13 +44,13 @@ function teaser(u, agent) {
   };
 }
 // same rules for list + detail: not suspended, not an agent/admin login, owner allows "everyone"
-const visible = (q) => q.not('is_suspended', 'is', true).or('role.is.null,role.eq.user').or('profile_visibility.is.null,profile_visibility.eq.everyone').not('name', 'is', null).not('gender', 'is', null);
+const visible = (q) => q.not('is_suspended', 'is', true).or('role.is.null,role.not.in.(agent,admin)').or('profile_visibility.is.null,profile_visibility.eq.everyone').not('name', 'is', null).not('gender', 'is', null);
 
 router.get('/search', async (req, res) => {
   try {
     const { gender, age_min, age_max, location, community } = req.query;
     let q = visible(db.from('users').select(COLS));
-    if (gender === 'male' || gender === 'female') q = q.eq('gender', gender);
+    if (gender === 'male' || gender === 'female') q = q.ilike('gender', gender); // stored as Male / male / MALE
     const loc = safeFilterText(String(location || '').slice(0, 60));
     if (loc) {
       const around = nearbyPlaceTerms(loc).map((x) => safeFilterText(x)).filter((x) => x && x.length >= 3);
@@ -69,7 +69,7 @@ router.get('/search', async (req, res) => {
     if (error) throw error;
     const lo = parseInt(age_min, 10); const hi = parseInt(age_max, 10);
     const rows = (data || []).filter((u) => {
-      const a = ageOf(u); if (!a) return false;
+      const a = ageOf(u); if (!a) return true; // age not filled in: still show (same as the logged-in search)
       if (Number.isFinite(lo) && a < lo) return false;
       if (Number.isFinite(hi) && a > hi) return false;
       return true;
