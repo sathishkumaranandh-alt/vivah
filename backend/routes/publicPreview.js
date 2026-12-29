@@ -70,7 +70,7 @@ router.get('/search', async (req, res) => {
     const page = rows.slice(0, SHOW);
     const cards = await agentCardsFor(page.filter((u) => u.is_managed).map((u) => u.id));
     res.json({ results: page.map((u) => teaser(u, cards[u.id])), total: rows.length, more: Math.max(0, rows.length - page.length), locked: true });
-  } catch (e) { console.error('public search:', e.message); res.status(500).json({ error: 'Could not load profiles' }); }
+  } catch (e) { console.error('public search:', e.message); res.status(500).json({ error: 'Could not load profiles', reason: String(e && e.message || '').slice(0, 140) }); }
 });
 
 router.get('/profile/:id', async (req, res) => {
@@ -85,7 +85,7 @@ router.get('/profile/:id', async (req, res) => {
       profile: { ...teaser(u, cards[u.id]), religion: cut(u.religion, 30), marital_status: cut(u.marital_status, 30), mother_tongue: cut(u.mother_tongue, 30) },
       locked: ['Clear photos', 'Full name & about', 'Family details', 'Horoscope & porutham', 'Chat and contact'],
     });
-  } catch (e) { console.error('public profile:', e.message); res.status(500).json({ error: 'Could not load profile' }); }
+  } catch (e) { console.error('public profile:', e.message); res.status(500).json({ error: 'Could not load profile', reason: String(e && e.message || '').slice(0, 140) }); }
 });
 
 export default router;
