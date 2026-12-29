@@ -11,6 +11,7 @@ import { LOCKED_PHOTO_URL } from '../utils/privacy.js';
 import { safeFilterText } from '../utils/sanitize.js';
 import { placeVariants, nearbyPlaceTerms } from '../utils/cities.js';
 import { agentCardsFor } from '../utils/agentInfo.js';
+import { districtSearchTerms } from '../utils/districts.js';
 
 dotenv.config();
 const router = express.Router();
@@ -21,7 +22,7 @@ router.use(limiter);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SHOW = 12;
-const COLS = 'id, name, age, dob, gender, location, community, religion, education, occupation, marital_status, mother_tongue, is_verified, is_managed, boost_expires_at';
+const COLS = 'id, name, age, dob, gender, location, custom_fields, community, religion, education, occupation, marital_status, mother_tongue, is_verified, is_managed, boost_expires_at';
 
 const ageOf = (u) => {
   if (u.age && u.age > 0) return u.age;
@@ -54,7 +55,13 @@ router.get('/search', async (req, res) => {
     if (loc) {
       const around = nearbyPlaceTerms(loc).map((x) => safeFilterText(x)).filter((x) => x && x.length >= 3);
       const terms = [...new Set([...placeVariants(loc).map((x) => safeFilterText(x)).filter(Boolean), ...around])].slice(0, 20);
-      q = q.or(terms.map((x) => `location.ilike.%${x}%`).join(','));
+      const conds = terms.map((x) => `location.ilike.%${x}%`);
+      const dist = await districtSearchTerms(loc);
+      dist.terms.map((x) => safeFilterText(x)).filter(Boolean).forEach((x) => {
+        conds.push(`location.ilike.%${x}%`);
+        dist.keys.forEach((k) => conds.push(`custom_fields->>${k}.ilike.%${x}%`));
+      });
+      q = q.or(conds.join(','));
     }
     const com = safeFilterText(String(community || '').slice(0, 40));
     if (com) q = q.ilike('community', `%${com}%`);
